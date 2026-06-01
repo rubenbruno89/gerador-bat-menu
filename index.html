@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Gerador de Script .bat com Menu</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body {
+    margin: 0; padding: 20px;
+    background: linear-gradient(135deg, #1e1e2f, #2a2a40);
+    color: #eee; min-height: 100vh;
+  }
+  h1 { text-align: center; color: #4fc3f7; }
+  .container { max-width: 1000px; margin: 0 auto; }
+  .card {
+    background: #2b2b3d; border-radius: 10px;
+    padding: 20px; margin-bottom: 20px;
+    box-shadow: 0 4px 10px rgba(0,0,0,.4);
+  }
+  input, button {
+    padding: 10px; border-radius: 6px;
+    border: none; font-size: 14px;
+  }
+  input {
+    background: #1e1e2f; color: #eee;
+    border: 1px solid #444; width: 45%;
+  }
+  button {
+    background: #4fc3f7; color: #000;
+    cursor: pointer; font-weight: bold;
+  }
+  button:hover { background: #81d4fa; }
+  .btn-del { background: #e57373; }
+  .btn-del:hover { background: #ef9a9a; }
+  .btn-green { background: #81c784; }
+  .btn-green:hover { background: #a5d6a7; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { padding: 8px; text-align: left; border-bottom: 1px solid #444; }
+  th { color: #4fc3f7; }
+  textarea {
+    width: 100%; min-height: 350px;
+    background: #0d0d14; color: #9fef00;
+    padding: 12px; border-radius: 6px;
+    font-family: Consolas, monospace;
+    font-size: 13px; border: 1px solid #444;
+  }
+  .toolbar { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .empty { color: #888; font-style: italic; text-align: center; padding: 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>⚙ Gerador de Script .bat com Menu</h1>
+
+  <div class="card">
+    <h3>Adicionar Comando ao Menu</h3>
+    <div class="row">
+      <input type="text" id="titulo" placeholder="Ex: Limpar DNS">
+      <input type="text" id="comando" placeholder="Ex: ipconfig /flushdns">
+      <button onclick="adicionar()">➕ Adicionar</button>
+    </div>
+    <small style="color:#aaa;">Dica: para comandos com espaços ou pipes, o caractere <code>|</code> e <code>&gt;</code> serão escapados automaticamente.</small>
+  </div>
+
+  <div class="card">
+    <h3>Itens do Menu</h3>
+    <table id="tabela">
+      <thead><tr><th>#</th><th>Título</th><th>Comando</th><th>Ação</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div id="vazio" class="empty">Nenhum comando adicionado.</div>
+  </div>
+
+  <div class="card">
+    <h3>Script Gerado</h3>
+    <div class="toolbar">
+      <button onclick="gerar()" class="btn-green">🔄 Gerar Script</button>
+      <button onclick="copiar()">📋 Copiar</button>
+      <button onclick="baixar()">💾 Baixar .bat</button>
+      <button onclick="limparTudo()">🗑 Limpar Tudo</button>
+    </div>
+    <textarea id="saida" readonly placeholder="Clique em 'Gerar Script' para ver o código aqui..."></textarea>
+  </div>
+</div>
+
+<script>
+let itens = [];
+
+function adicionar() {
+  const t = document.getElementById('titulo').value.trim();
+  const c = document.getElementById('comando').value.trim();
+  if (!t || !c) { alert('Preencha título e comando!'); return; }
+  itens.push({ titulo: t, comando: c });
+  document.getElementById('titulo').value = '';
+  document.getElementById('comando').value = '';
+  render();
+}
+
+function remover(i) {
+  itens.splice(i, 1);
+  render();
+}
+
+function editar(i, campo, valor) {
+  itens[i][campo] = valor;
+}
+
+function render() {
+  const tbody = document.getElementById('tbody');
+  const vazio = document.getElementById('vazio');
+  tbody.innerHTML = '';
+  if (itens.length === 0) { vazio.style.display = 'block'; return; }
+  vazio.style.display = 'none';
+  itens.forEach((it, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${i+1}</td>
+      <td><input style="width:100%" value="${esc(it.titulo)}" onchange="editar(${i},'titulo',this.value)"></td>
+      <td><input style="width:100%" value="${esc(it.comando)}" onchange="editar(${i},'comando',this.value)"></td>
+      <td><button class="btn-del" onclick="remover(${i})">❌</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function esc(s){return s.replace(/"/g,'&quot;');}
+
+function escapeBat(s) {
+  // Escapa caracteres especiais para .bat
+  return s.replace(/%/g,'%%').replace(/[&|<>^]/g, '^$&');
+}
+
+function gerar() {
+  if (itens.length === 0) { alert('Adicione pelo menos um comando!'); return; }
+  let bat = '@echo off\n';
+  bat += 'color 0A\n';
+  bat += 'title Menu de Comandos Windows\n';
+  bat += ':menu\n';
+  bat += 'cls\n';
+  bat += 'echo ==========================================\n';
+  bat += 'echo      MENU DE COMANDOS DO WINDOWS\n';
+  bat += 'echo ==========================================\n';
+  bat += 'echo.\n';
+  itens.forEach((it, i) => {
+    bat += `echo  [${i+1}] ${it.titulo}\n`;
+  });
+  bat += 'echo  [0] Sair\n';
+  bat += 'echo.\n';
+  bat += 'echo ==========================================\n';
+  bat += 'set /p op= Escolha uma opcao: \n';
+  itens.forEach((it, i) => {
+    bat += `if "%op%"=="${i+1}" goto cmd${i+1}\n`;
+  });
+  bat += 'if "%op%"=="0" exit\n';
+  bat += 'echo Opcao invalida!\n';
+  bat += 'timeout /t 2 >nul\n';
+  bat += 'goto menu\n\n';
+
+  itens.forEach((it, i) => {
+    bat += `:cmd${i+1}\n`;
+    bat += 'cls\n';
+    bat += `echo Executando: ${it.titulo}\n`;
+    bat += 'echo ------------------------------------------\n';
+    bat += `${escapeBat(it.comando)}\n`;
+    bat += 'echo ------------------------------------------\n';
+    bat += 'echo.\n';
+    bat += 'pause\n';
+    bat += 'goto menu\n\n';
+  });
+  document.getElementById('saida').value = bat;
+}
+
+function copiar() {
+  const ta = document.getElementById('saida');
+  if (!ta.value) { alert('Gere o script primeiro!'); return; }
+  ta.select();
+  document.execCommand('copy');
+  alert('Copiado para a área de transferência!');
+}
+
+function baixar() {
+  const ta = document.getElementById('saida');
+  if (!ta.value) { alert('Gere o script primeiro!'); return; }
+  const blob = new Blob([ta.value], {type: 'application/bat'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'menu_comandos.bat';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function limparTudo() {
+  if (confirm('Apagar todos os comandos?')) {
+    itens = []; render();
+    document.getElementById('saida').value = '';
+  }
+}
+
+render();
+</script>
+</body>
+</html>
